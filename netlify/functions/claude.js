@@ -3,16 +3,13 @@ exports.handler = async function(event) {
     return { statusCode: 405, body: "Method Not Allowed" };
   }
 
-  var EK = 'ISB9AAIVQwIRL19dWSgfHDMPcHFlWwsWCAcQK10RFQY7VDojCTgeUiENPjEFGk0OFT4mVgd+QVklOTUiWwBUJSQICCAeEQRWFQwvBA8FAF0TABxHIAhhe0cFJDEYLgEFWSgwX10XGwMXBi0g';
-  var SL = 'RKPalancaFontestad2026Inmobiliaria';
-
-  function dk() {
-    var buf = Buffer.from(EK, 'base64');
-    var k = '';
-    for (var i = 0; i < buf.length; i++) {
-      k += String.fromCharCode(buf[i] ^ SL.charCodeAt(i % SL.length));
-    }
-    return k;
+  var apiKey = process.env.ANTHROPIC_API_KEY;
+  if (!apiKey) {
+    return {
+      statusCode: 500,
+      headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
+      body: JSON.stringify({ error: 'ANTHROPIC_API_KEY no configurada en el servidor' })
+    };
   }
 
   try {
@@ -33,7 +30,7 @@ exports.handler = async function(event) {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-api-key': dk(),
+          'x-api-key': apiKey,
           'anthropic-version': '2023-06-01',
           'anthropic-beta': 'pdfs-2024-09-25',
           'Content-Length': Buffer.byteLength(postData)
