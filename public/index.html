@@ -23304,7 +23304,7 @@ async function runGenerate() {
   // Vercel rechaza peticiones > 4,5 MB; cada PDF va en su propia peticion
   var nombres = ['CRM', 'Idealista', 'valoracion'];
   for (var i = 0; i < 3; i++) {
-    if (_b[i].length > 4300000) { setS('se', 'El PDF de ' + nombres[i] + ' pesa demasiado (maximo ~3 MB cada uno). Comprimelo o recortalo.'); return; }
+    if (_b[i].length > 4440000) { setS('se', 'El PDF de ' + nombres[i] + ' pesa demasiado (maximo ~3,3 MB cada uno). Comprimelo o recortalo.'); return; }
   }
   var asesor = document.getElementById('fa').value || 'Asesor RK';
   var tel = document.getElementById('ft').value;
@@ -23318,13 +23318,17 @@ async function runGenerate() {
     var J = 'Responde UNICAMENTE con un objeto JSON valido. Sin texto antes ni despues. Sin backticks. Usa los valores reales del PDF; si un dato no aparece, dejalo en null, no lo inventes. ';
     var parts = await Promise.all([
       ask([_b[0]], 'Este PDF es el informe CRM/Horus de un inmueble. Extrae los datos. ' + J +
-        'Campos: referencia, cliente, direccion, ciudad, dias_mercado (numero), fecha_alta, fecha_informe, precio_m2_inmueble, precio_m2_zona, ' +
-        'visitas_fisicas (numero), gestiones_crm (numero), interesados (numero), whatsapps (numero), ' +
-        'precio_anuncio_actual (numero en euros: precio de venta actual del anuncio), feedback_negativo (array strings), feedback_positivo (array strings).'),
-      ask([_b[1]], 'Este PDF son las estadisticas de Idealista de un inmueble. Extrae los datos. ' + J +
-        'Campos: impactos_total, visitas_listado, visitas_detalle, favoritos, contactos_total, emails, llamadas, precio_anuncio_actual (numero en euros, si aparece).'),
+        'Campos: referencia (numero tras INMUEBLE #), cliente, direccion, ciudad, dias_mercado (numero), fecha_alta, fecha_informe, ' +
+        'precio_m2_inmueble (Precio M2 Inmueble), precio_m2_zona (Precio M2 Venta), ' +
+        'visitas_fisicas (numero), gestiones_crm (Gestiones), interesados (Interesados), whatsapps (Whatsapps), ' +
+        'contactos_total (Contactos), emails (Emails), llamadas (Llamadas), ' +
+        'precio_anuncio_actual (numero en euros: precio de venta actual del anuncio, si aparece), feedback_negativo (array strings), feedback_positivo (array strings).'),
+      ask([_b[1]], 'Este PDF son las estadisticas de Idealista de un inmueble. Hay una tabla comparativa: usa SOLO la fila destacada en azul (el propio inmueble), no los comparables. Extrae los datos. ' + J +
+        'Campos: visitas_listado (Vistas en listado), visitas_detalle (Visitas al detalle), favoritos (Favoritos), ' +
+        'impactos_total (si no hay un dato llamado impactos, repite aqui las Vistas en listado), precio_anuncio_actual (numero en euros: el precio de esa fila).'),
       ask([_b[2]], 'Este PDF es la VALORACION inicial del inmueble que hizo el agente en su dia. Extrae los datos. ' + J +
-        'Campos: precio_valoracion (numero en euros: precio de venta recomendado; si da un rango, el precio de salida recomendado o el valor central), fecha_valoracion.')
+        'Campos: precio_valoracion (numero en euros: el importe grande bajo el titulo VALORACION, es decir el precio de valoracion acordado; ' +
+        'NO uses el precio de venta recomendado ni el de visita recomendado si hay otro importe principal; si solo hay un rango, el valor central), fecha_valoracion.')
     ]);
     var d = Object.assign({}, parts[1], parts[2], parts[0]);
     if (d.precio_anuncio_actual == null) d.precio_anuncio_actual = parts[1].precio_anuncio_actual;
