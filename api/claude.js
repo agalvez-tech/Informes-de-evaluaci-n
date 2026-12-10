@@ -21,7 +21,7 @@ export default async function handler(req, res) {
         'anthropic-version': '2023-06-01',
         'anthropic-beta': 'pdfs-2024-09-25'
       },
-      body: JSON.stringify({ model: 'claude-sonnet-5-5', max_tokens: 2000, messages })
+      body: JSON.stringify({ model: 'claude-sonnet-5-5', max_tokens: 8000, messages })
     });
     const data = await response.json();
     return res.status(response.status).json(data);
