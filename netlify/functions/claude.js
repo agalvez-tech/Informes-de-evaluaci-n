@@ -18,8 +18,8 @@ exports.handler = async function(event) {
     var https = require('https');
 
     var postData = JSON.stringify({
-      model: "claude-sonnet-4-5",
-      max_tokens: 1000,
+      model: "claude-sonnet-5-5",
+      max_tokens: 2000,
       messages: body.messages
     });
 
