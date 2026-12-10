@@ -23284,10 +23284,28 @@ function num(x) {
 }
 function eur(n) { return n == null ? 'N/D' : n.toLocaleString('es-ES') + ' €'; }
 
+async function ask(pdfs, text) {
+  var content = pdfs.map(function(b) { return { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: b } }; });
+  content.push({ type: 'text', text: text });
+  var res = await fetch('/api/claude', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ messages: [{ role: 'user', content: content }] })
+  });
+  var js;
+  try { js = await res.json(); } catch (e) { throw new Error(res.status === 413 ? 'Un PDF pesa demasiado para enviarlo' : 'Error ' + res.status); }
+  if (!res.ok) throw new Error((js.error && js.error.message) || js.error || 'Error ' + res.status);
+  var raw = js.content.filter(function(x) { return x.type === 'text'; }).map(function(x) { return x.text; }).join('');
+  return JSON.parse(raw.replace(/```json|```/g, '').trim());
+}
+
 async function runGenerate() {
   if (!_b[0] || !_b[1] || !_b[2]) { setS('se', 'Sube los tres PDFs (CRM, Idealista y valoracion) antes de continuar.'); return; }
-  // Vercel rechaza cuerpos > 4,5 MB
-  if (_b[0].length + _b[1].length + _b[2].length > 4300000) { setS('se', 'Los tres PDFs pesan demasiado (maximo ~3 MB entre todos). Comprime o recorta los PDFs.'); return; }
+  // Vercel rechaza peticiones > 4,5 MB; cada PDF va en su propia peticion
+  var nombres = ['CRM', 'Idealista', 'valoracion'];
+  for (var i = 0; i < 3; i++) {
+    if (_b[i].length > 4300000) { setS('se', 'El PDF de ' + nombres[i] + ' pesa demasiado (maximo ~3 MB cada uno). Comprimelo o recortalo.'); return; }
+  }
   var asesor = document.getElementById('fa').value || 'Asesor RK';
   var tel = document.getElementById('ft').value;
   var email = document.getElementById('fe').value;
@@ -23295,46 +23313,30 @@ async function runGenerate() {
   document.getElementById('bt').textContent = 'Analizando PDFs...';
   document.getElementById('sp').style.display = 'block';
   document.getElementById('bd').className = 'bdl';
-  setS('slo', 'Enviando documentos a Claude...');
+  setS('slo', 'Leyendo los tres PDFs con Claude...');
   try {
-    var prompt = 'Analiza estos TRES PDFs inmobiliarios, en este orden: (1) informe CRM/Horus, (2) estadisticas de Idealista, ';
-    prompt += '(3) VALORACION inicial del inmueble que hizo el agente en su dia, con su precio de venta recomendado. Extrae los datos. ';
-    prompt += 'Responde UNICAMENTE con un objeto JSON valido. Sin texto antes ni despues. Sin backticks. ';
-    prompt += 'Campos requeridos: referencia, cliente, direccion, ciudad, dias_mercado (numero), ';
-    prompt += 'fecha_alta, fecha_informe, precio_m2_inmueble, precio_m2_zona, impactos_total, ';
-    prompt += 'visitas_listado, visitas_detalle, favoritos, contactos_total, emails, llamadas, ';
-    prompt += 'visitas_fisicas (numero), gestiones_crm (numero), interesados (numero), whatsapps (numero), ';
-    prompt += 'precio_anuncio_actual (numero en euros: precio de venta actual del anuncio segun CRM o Idealista), ';
-    prompt += 'precio_valoracion (numero en euros: precio de venta recomendado en el PDF de valoracion; si da un rango, el precio de salida recomendado o el valor central), ';
-    prompt += 'fecha_valoracion, ';
-    prompt += 'feedback_negativo (array strings), feedback_positivo (array strings), ';
-    prompt += 'escenario_a (string), escenario_b (string), escenario_c (string), diagnostico (string). ';
-    prompt += 'Usa los valores reales de los PDFs; si un dato no aparece, dejalo en null, no lo inventes. ';
-    prompt += 'REGLA DE PRECIOS: los escenarios y el diagnostico se basan UNICAMENTE en precio_valoracion. No inventes precios objetivo ni uses el precio m2 de la zona como precio al que bajar. ';
-    prompt += 'escenario_a: mantener el precio actual y que implica. ';
-    prompt += 'escenario_b: bajar el precio hasta el precio de valoracion, con cifras en euros (precio actual, precio de valoracion y bajada necesaria); si el precio actual ya es igual o inferior al de valoracion, indica que no hace falta bajar mas. ';
-    prompt += 'escenario_c: accion de marketing o comercializacion manteniendo el precio de valoracion como referencia.';
+    var J = 'Responde UNICAMENTE con un objeto JSON valido. Sin texto antes ni despues. Sin backticks. Usa los valores reales del PDF; si un dato no aparece, dejalo en null, no lo inventes. ';
+    var parts = await Promise.all([
+      ask([_b[0]], 'Este PDF es el informe CRM/Horus de un inmueble. Extrae los datos. ' + J +
+        'Campos: referencia, cliente, direccion, ciudad, dias_mercado (numero), fecha_alta, fecha_informe, precio_m2_inmueble, precio_m2_zona, ' +
+        'visitas_fisicas (numero), gestiones_crm (numero), interesados (numero), whatsapps (numero), ' +
+        'precio_anuncio_actual (numero en euros: precio de venta actual del anuncio), feedback_negativo (array strings), feedback_positivo (array strings).'),
+      ask([_b[1]], 'Este PDF son las estadisticas de Idealista de un inmueble. Extrae los datos. ' + J +
+        'Campos: impactos_total, visitas_listado, visitas_detalle, favoritos, contactos_total, emails, llamadas, precio_anuncio_actual (numero en euros, si aparece).'),
+      ask([_b[2]], 'Este PDF es la VALORACION inicial del inmueble que hizo el agente en su dia. Extrae los datos. ' + J +
+        'Campos: precio_valoracion (numero en euros: precio de venta recomendado; si da un rango, el precio de salida recomendado o el valor central), fecha_valoracion.')
+    ]);
+    var d = Object.assign({}, parts[1], parts[2], parts[0]);
+    if (d.precio_anuncio_actual == null) d.precio_anuncio_actual = parts[1].precio_anuncio_actual;
 
-    var res = await fetch('/api/claude', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        messages: [{
-          role: 'user',
-          content: [
-            { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: _b[0] } },
-            { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: _b[1] } },
-            { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: _b[2] } },
-            { type: 'text', text: prompt }
-          ]
-        }]
-      })
-    });
-
-    if (!res.ok) { var er = await res.json(); throw new Error(er.error || 'Error ' + res.status); }
-    var js = await res.json();
-    var raw = js.content.filter(function(x) { return x.type === 'text'; }).map(function(x) { return x.text; }).join('');
-    var d = JSON.parse(raw.replace(/```json|```/g, '').trim());
+    setS('slo', 'PDFs leidos. Redactando escenarios...');
+    var esc = await ask([], 'Eres asesor inmobiliario. Estos son los datos reales de un inmueble: ' + JSON.stringify(d) + '. ' +
+      'Responde UNICAMENTE con un objeto JSON valido. Sin texto antes ni despues. Sin backticks. Campos: escenario_a, escenario_b, escenario_c, diagnostico (todos string). ' +
+      'REGLA DE PRECIOS: los escenarios y el diagnostico se basan UNICAMENTE en precio_valoracion. No inventes precios objetivo ni uses el precio m2 de la zona como precio al que bajar; si precio_valoracion es null, no propongas cifras de precio. ' +
+      'escenario_a: mantener el precio actual y que implica. ' +
+      'escenario_b: bajar el precio hasta el precio de valoracion, con cifras en euros (precio actual, precio de valoracion y bajada necesaria); si el precio actual ya es igual o inferior al de valoracion, indica que no hace falta bajar mas. ' +
+      'escenario_c: accion de marketing o comercializacion manteniendo el precio de valoracion como referencia.');
+    Object.assign(d, esc);
     d.asesor = asesor; d.tel = tel; d.email = email;
 
     setS('slo', 'Datos extraidos. Generando documento...');
