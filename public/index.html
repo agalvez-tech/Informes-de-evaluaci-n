@@ -23339,7 +23339,7 @@ async function runGenerate() {
       'REGLA DE PRECIOS: los escenarios y el diagnostico se basan UNICAMENTE en precio_valoracion. No inventes precios objetivo ni uses el precio m2 de la zona como precio al que bajar; si precio_valoracion es null, no propongas cifras de precio. ' +
       'escenario_a: mantener el precio actual y que implica. ' +
       'escenario_b: bajar el precio hasta el precio de valoracion, con cifras en euros (precio actual, precio de valoracion y bajada necesaria); si el precio actual ya es igual o inferior al de valoracion, indica que no hace falta bajar mas. ' +
-      'escenario_c: accion de marketing o comercializacion manteniendo el precio de valoracion como referencia.');
+      'escenario_c: bajada ESCALONADA, acercandose poco a poco al precio de valoracion para maximizar el precio de venta. Propon 2 o 3 tramos con cifras en euros, repartiendo la diferencia entre precio actual y precio de valoracion en partes similares (el ultimo tramo termina exactamente en el precio de valoracion), con un plazo orientativo de 2 a 3 semanas entre tramos y revisando en cada uno la respuesta del mercado (visitas, contactos, ofertas); si llega una oferta razonable se detiene la bajada. Aclara que es mas lento que el escenario B pero deja mas margen de negociacion. No propongas acciones de marketing ni precios por debajo del de valoracion; si el precio actual ya es igual o inferior al de valoracion, o no hay valoracion, indica que este escenario no aplica.');
     Object.assign(d, esc);
     d.asesor = asesor; d.tel = tel; d.email = email;
 
@@ -23453,7 +23453,7 @@ async function buildDocx(d) {
   d.feedback_positivo = d.feedback_positivo || [];
   d.escenario_a = d.escenario_a || 'Mantener estrategia actual.';
   d.escenario_b = d.escenario_b || 'Ajuste tecnico de precio.';
-  d.escenario_c = d.escenario_c || 'Accion de marketing disruptiva.';
+  d.escenario_c = d.escenario_c || 'Bajada escalonada hacia el precio de valoracion.';
   d.diagnostico = d.diagnostico || 'Analisis completado.';
   d.email = d.email || '';
   d.tel = d.tel || '';
@@ -23465,7 +23465,7 @@ async function buildDocx(d) {
   var fv = d.fecha_valoracion ? 'Fecha valoracion: ' + d.fecha_valoracion : 'Valoracion inicial';
   var recoTxt = !pv ? 'Ajustar el precio (Escenario B) ahora, con la maxima visibilidad acumulada.'
     : gap > 0 ? 'Llevar el precio a la valoracion inicial, ' + eur(pv) + ' (Escenario B), ahora y con la maxima visibilidad acumulada.'
-    : 'Mantener el precio de valoracion, ' + eur(pv) + ', y reforzar la comercializacion (Escenario C).';
+    : 'Mantener el precio de valoracion, ' + eur(pv) + ', y seguir comercializando con seguimiento semanal.';
 
   var hn = d.cliente.split(' ')[0];
 
@@ -23523,7 +23523,7 @@ async function buildDocx(d) {
     h1('5. Escenarios de Decision'),rule(),
     h2('Escenario A - Mantener'),p(d.escenario_a),sp(80),
     h2('Escenario B - Ajuste de Precio - RECOMENDADO'),p(d.escenario_b),bul('Activa notificacion a los '+d.favoritos+' usuarios con favorito'),sp(80),
-    h2('Escenario C - Marketing'),p(d.escenario_c),sp(200),
+    h2('Escenario C - Bajada escalonada hacia la valoracion'),p(d.escenario_c),sp(200),
     h1('6. Mi Recomendacion Tecnica'),rule(),
     p(hn+', los datos son claros: los '+d.favoritos+' usuarios que tienen tu casa en favoritos estan esperando una senal.'),sp(80),
     hbox('Recomendacion:',recoTxt),
