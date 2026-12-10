@@ -23178,11 +23178,12 @@ var __async = (__this, __arguments, generator) => {
     <div class="card">
       <div class="chdr">
         <div class="cico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#CF731B" stroke-width="2.2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></div>
-        <div><div class="ctit">Documentos del inmueble</div><div class="csub">Sube el PDF del CRM y el de Idealista</div></div>
+        <div><div class="ctit">Documentos del inmueble</div><div class="csub">Sube el PDF del CRM, el de Idealista y tu valoracion</div></div>
       </div>
       <div class="cbod">
         <div class="uz" id="z1"><input type="file" id="f1" accept=".pdf"><div class="uzi">📋</div><div class="uzl">Informe CRM / Horus</div><div class="uzs">Visitas, gestiones, precios m2, feedback</div><div class="uzf" id="fn1"></div></div>
         <div class="uz" id="z2"><input type="file" id="f2" accept=".pdf"><div class="uzi">🏠</div><div class="uzl">Estadisticas Idealista</div><div class="uzs">Impactos, favoritos, visitas, contactos</div><div class="uzf" id="fn2"></div></div>
+        <div class="uz" id="z3"><input type="file" id="f3" accept=".pdf"><div class="uzi">💶</div><div class="uzl">Valoracion del inmueble</div><div class="uzs">La valoracion que hiciste en su dia (precio de venta recomendado)</div><div class="uzf" id="fn3"></div></div>
         <div class="dv"></div>
         <div class="f2">
           <div class="fld"><label>Asesor</label><input type="text" id="fa" placeholder="Nombre"></div>
@@ -23196,7 +23197,7 @@ var __async = (__this, __arguments, generator) => {
     </div>
   </div>
   <div class="right">
-    <div id="sts" class="sts si"><div class="dot"></div><span>Sube los dos PDFs y pulsa <strong>Generar</strong>. La IA analizara los datos y creara el informe en segundos.</span></div>
+    <div id="sts" class="sts si"><div class="dot"></div><span>Sube los tres PDFs y pulsa <strong>Generar</strong>. La IA analizara los datos y creara el informe en segundos.</span></div>
     <div id="pe" class="prev"><div class="emp"><div class="emo">📊</div><p style="font-size:12.5px;line-height:1.6">Aqui aparecera el resumen<br>de los datos extraidos.</p></div></div>
     <div id="pd" class="prev hid">
       <div class="pb"><div class="pbt">Datos extraidos por la IA</div><div class="pbr" id="pr"></div></div>
@@ -23208,6 +23209,8 @@ var __async = (__this, __arguments, generator) => {
         <div class="row"><span class="rk">Dias en mercado</span><span class="rv" id="pda"></span></div>
         <div class="row"><span class="rk">Precio m2 inmueble</span><span class="rv hi" id="pp1"></span></div>
         <div class="row"><span class="rk">Precio m2 cierre zona</span><span class="rv" id="pp2"></span></div>
+        <div class="row"><span class="rk">Precio anuncio actual</span><span class="rv" id="ppa"></span></div>
+        <div class="row"><span class="rk">Precio de valoracion</span><span class="rv hi" id="ppv"></span></div>
         <div class="dv"></div>
         <div class="stt">Feedback de visitas</div><div class="tl" id="ptg"></div>
         <div class="dv"></div>
@@ -23228,6 +23231,7 @@ var __async = (__this, __arguments, generator) => {
       <div class="modal-check"><span>✓</span><div>Los datos del cliente y la direccion son correctos</div></div>
       <div class="modal-check"><span>✓</span><div>Los KPIs (impactos, favoritos, visitas) coinciden con los PDFs</div></div>
       <div class="modal-check"><span>✓</span><div>Los precios de m2 son correctos para esta zona</div></div>
+      <div class="modal-check"><span>✓</span><div>El precio de valoracion y el de anuncio coinciden con tus PDFs</div></div>
       <div class="modal-check"><span>✓</span><div>Los escenarios y recomendaciones son apropiados</div></div>
       <div class="modal-check"><span>✓</span><div>Tus datos de contacto son correctos</div></div>
     </div>
@@ -23237,13 +23241,14 @@ var __async = (__this, __arguments, generator) => {
 </div>
 
 <script>
-var _b = [null, null];
+var _b = [null, null, null];
 var _dl = null;
 var _docxReady = false;
 
 document.addEventListener('DOMContentLoaded', function() {
   document.getElementById('f1').addEventListener('change', function() { if (this.files[0]) loadPDF(this.files[0], 1); });
   document.getElementById('f2').addEventListener('change', function() { if (this.files[0]) loadPDF(this.files[0], 2); });
+  document.getElementById('f3').addEventListener('change', function() { if (this.files[0]) loadPDF(this.files[0], 3); });
   document.getElementById('bg').addEventListener('click', runGenerate);
   document.getElementById('bd').addEventListener('click', function() { document.getElementById('modal').classList.add('show'); });
   document.getElementById('modal-confirm').addEventListener('click', doDownload);
@@ -23257,7 +23262,7 @@ function loadPDF(file, n) {
     _b[n-1] = e.target.result.split(',')[1];
     document.getElementById('fn'+n).textContent = 'Subido: ' + file.name;
     document.getElementById('z'+n).classList.add('done');
-    if (_b[0] && _b[1]) {
+    if (_b[0] && _b[1] && _b[2]) {
       document.getElementById('st1').className = 'step don';
       document.getElementById('st2').className = 'step act';
       setS('slo', 'PDFs listos. Pulsa Generar para analizar.');
@@ -23272,8 +23277,17 @@ function setS(cls, msg) {
   el.innerHTML = '<div class="dot"></div><span>' + msg + '</span>';
 }
 
+function num(x) {
+  if (typeof x === 'number') return isFinite(x) ? x : null;
+  var n = parseFloat(String(x || '').replace(/[^\d,.-]/g, '').replace(/\.(?=\d{3}\b)/g, '').replace(',', '.'));
+  return isNaN(n) ? null : n;
+}
+function eur(n) { return n == null ? 'N/D' : n.toLocaleString('es-ES') + ' €'; }
+
 async function runGenerate() {
-  if (!_b[0] || !_b[1]) { setS('se', 'Sube los dos PDFs antes de continuar.'); return; }
+  if (!_b[0] || !_b[1] || !_b[2]) { setS('se', 'Sube los tres PDFs (CRM, Idealista y valoracion) antes de continuar.'); return; }
+  // Vercel rechaza cuerpos > 4,5 MB
+  if (_b[0].length + _b[1].length + _b[2].length > 4300000) { setS('se', 'Los tres PDFs pesan demasiado (maximo ~3 MB entre todos). Comprime o recorta los PDFs.'); return; }
   var asesor = document.getElementById('fa').value || 'Asesor RK';
   var tel = document.getElementById('ft').value;
   var email = document.getElementById('fe').value;
@@ -23283,15 +23297,23 @@ async function runGenerate() {
   document.getElementById('bd').className = 'bdl';
   setS('slo', 'Enviando documentos a Claude...');
   try {
-    var prompt = 'Analiza estos dos PDFs inmobiliarios (CRM e Idealista) y extrae los datos. ';
+    var prompt = 'Analiza estos TRES PDFs inmobiliarios, en este orden: (1) informe CRM/Horus, (2) estadisticas de Idealista, ';
+    prompt += '(3) VALORACION inicial del inmueble que hizo el agente en su dia, con su precio de venta recomendado. Extrae los datos. ';
     prompt += 'Responde UNICAMENTE con un objeto JSON valido. Sin texto antes ni despues. Sin backticks. ';
     prompt += 'Campos requeridos: referencia, cliente, direccion, ciudad, dias_mercado (numero), ';
     prompt += 'fecha_alta, fecha_informe, precio_m2_inmueble, precio_m2_zona, impactos_total, ';
     prompt += 'visitas_listado, visitas_detalle, favoritos, contactos_total, emails, llamadas, ';
     prompt += 'visitas_fisicas (numero), gestiones_crm (numero), interesados (numero), whatsapps (numero), ';
+    prompt += 'precio_anuncio_actual (numero en euros: precio de venta actual del anuncio segun CRM o Idealista), ';
+    prompt += 'precio_valoracion (numero en euros: precio de venta recomendado en el PDF de valoracion; si da un rango, el precio de salida recomendado o el valor central), ';
+    prompt += 'fecha_valoracion, ';
     prompt += 'feedback_negativo (array strings), feedback_positivo (array strings), ';
     prompt += 'escenario_a (string), escenario_b (string), escenario_c (string), diagnostico (string). ';
-    prompt += 'Usa los valores reales de los PDFs.';
+    prompt += 'Usa los valores reales de los PDFs; si un dato no aparece, dejalo en null, no lo inventes. ';
+    prompt += 'REGLA DE PRECIOS: los escenarios y el diagnostico se basan UNICAMENTE en precio_valoracion. No inventes precios objetivo ni uses el precio m2 de la zona como precio al que bajar. ';
+    prompt += 'escenario_a: mantener el precio actual y que implica. ';
+    prompt += 'escenario_b: bajar el precio hasta el precio de valoracion, con cifras en euros (precio actual, precio de valoracion y bajada necesaria); si el precio actual ya es igual o inferior al de valoracion, indica que no hace falta bajar mas. ';
+    prompt += 'escenario_c: accion de marketing o comercializacion manteniendo el precio de valoracion como referencia.';
 
     var res = await fetch('/api/claude', {
       method: 'POST',
@@ -23302,6 +23324,7 @@ async function runGenerate() {
           content: [
             { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: _b[0] } },
             { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: _b[1] } },
+            { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: _b[2] } },
             { type: 'text', text: prompt }
           ]
         }]
@@ -23343,6 +23366,8 @@ function showPreview(d) {
   document.getElementById('pda').textContent = d.dias_mercado + ' dias';
   document.getElementById('pp1').textContent = d.precio_m2_inmueble;
   document.getElementById('pp2').textContent = d.precio_m2_zona;
+  document.getElementById('ppa').textContent = eur(num(d.precio_anuncio_actual));
+  document.getElementById('ppv').textContent = eur(num(d.precio_valoracion));
   document.getElementById('ki').textContent = d.impactos_total;
   document.getElementById('kf').textContent = d.favoritos;
   document.getElementById('kv2').textContent = d.visitas_fisicas;
@@ -23428,6 +23453,14 @@ async function buildDocx(d) {
   d.tel = d.tel || '';
   d.asesor = d.asesor || 'Asesor RK';
 
+  var pa = num(d.precio_anuncio_actual), pv = num(d.precio_valoracion);
+  var gap = (pa != null && pv) ? Math.round((pa - pv) / pv * 100) : null;
+  var gapTxt = gap == null ? 'N/D' : gap > 0 ? '+' + gap + '% sobre la valoracion' : gap < 0 ? gap + '% bajo la valoracion' : 'En linea con la valoracion';
+  var fv = d.fecha_valoracion ? 'Fecha valoracion: ' + d.fecha_valoracion : 'Valoracion inicial';
+  var recoTxt = !pv ? 'Ajustar el precio (Escenario B) ahora, con la maxima visibilidad acumulada.'
+    : gap > 0 ? 'Llevar el precio a la valoracion inicial, ' + eur(pv) + ' (Escenario B), ahora y con la maxima visibilidad acumulada.'
+    : 'Mantener el precio de valoracion, ' + eur(pv) + ', y reforzar la comercializacion (Escenario C).';
+
   var hn = d.cliente.split(' ')[0];
 
   var cover = [
@@ -23455,12 +23488,14 @@ async function buildDocx(d) {
     p('Hemos logrado una visibilidad excepcional durante estos '+d.dias_mercado+' dias de comercializacion.'),sp(200),
     h1('3. Resumen Ejecutivo'),rule(),
     p('Tras analizar el comportamiento del mercado, estos son los hitos clave del periodo:'),sp(120),
-    dtable(['Indicador','Resultado','Valoracion'],[
+    dtable(['Indicador','Resultado','Lectura'],[
       ['Impactos Totales',d.impactos_total,'Excepcional'],
       ['Usuarios en Favoritos',d.favoritos,'Alta demanda latente'],
       ['Visitas Fisicas',String(d.visitas_fisicas),'Embudo activo'],
       ['Interesados CRM',String(d.interesados),'Base cualificada'],
-      ['Precio m2 Inmueble',d.precio_m2_inmueble,'Por encima del mercado'],
+      ['Precio de Anuncio',eur(pa),gapTxt],
+      ['Precio de Valoracion',eur(pv),fv],
+      ['Precio m2 Inmueble',d.precio_m2_inmueble,'Referencia del inmueble'],
       ['Precio m2 Cierre Zona',d.precio_m2_zona,'Referencia real']
     ]),
     sp(180),hbox('Diagnostico clave:',d.diagnostico),sp(200),
@@ -23485,7 +23520,7 @@ async function buildDocx(d) {
     h2('Escenario C - Marketing'),p(d.escenario_c),sp(200),
     h1('6. Mi Recomendacion Tecnica'),rule(),
     p(hn+', los datos son claros: los '+d.favoritos+' usuarios que tienen tu casa en favoritos estan esperando una senal.'),sp(80),
-    hbox('Recomendacion:','Ajustar el precio hacia '+d.precio_m2_zona+' (Escenario B) ahora, con la maxima visibilidad acumulada.'),
+    hbox('Recomendacion:',recoTxt),
     sp(300),cta()
   ]);
 
