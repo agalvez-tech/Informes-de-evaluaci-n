@@ -23183,7 +23183,7 @@ var __async = (__this, __arguments, generator) => {
       <div class="cbod">
         <div class="uz" id="z1"><input type="file" id="f1" accept=".pdf"><div class="uzi">📋</div><div class="uzl">Informe CRM / Horus</div><div class="uzs">Visitas, gestiones, precios m2, feedback</div><div class="uzf" id="fn1"></div></div>
         <div class="uz" id="z2"><input type="file" id="f2" accept=".pdf"><div class="uzi">🏠</div><div class="uzl">Estadisticas Idealista</div><div class="uzs">Impactos, favoritos, visitas, contactos</div><div class="uzf" id="fn2"></div></div>
-        <div class="uz" id="z3"><input type="file" id="f3" accept=".pdf"><div class="uzi">💶</div><div class="uzl">Valoracion del inmueble</div><div class="uzs">La valoracion que hiciste en su dia (precio de venta recomendado)</div><div class="uzf" id="fn3"></div></div>
+        <div class="uz" id="z3"><input type="file" id="f3" accept=".pdf"><div class="uzi">💶</div><div class="uzl">Valoracion del inmueble</div><div class="uzs">La valoracion que hiciste en su dia (PDF de la valoracion)</div><div class="uzf" id="fn3"></div></div>
         <div class="dv"></div>
         <div class="f2">
           <div class="fld"><label>Asesor</label><input type="text" id="fa" placeholder="Nombre"></div>
@@ -23334,11 +23334,14 @@ async function runGenerate() {
     if (d.precio_anuncio_actual == null) d.precio_anuncio_actual = parts[1].precio_anuncio_actual;
 
     setS('slo', 'PDFs leidos. Redactando escenarios...');
+    var pvn = num(d.precio_valoracion);
+    d.precio_escenario_b = pvn ? pvn + 10000 : null; // valoracion + 10.000 EUR de margen de negociacion
     var esc = await ask([], 'Eres asesor inmobiliario. Estos son los datos reales de un inmueble: ' + JSON.stringify(d) + '. ' +
-      'Responde UNICAMENTE con un objeto JSON valido. Sin texto antes ni despues. Sin backticks. Campos: escenario_a, escenario_b, escenario_c, diagnostico (todos string). ' +
-      'REGLA DE PRECIOS: los escenarios y el diagnostico se basan UNICAMENTE en precio_valoracion. No inventes precios objetivo ni uses el precio m2 de la zona como precio al que bajar; si precio_valoracion es null, no propongas cifras de precio. ' +
+      'Responde UNICAMENTE con un objeto JSON valido. Sin texto antes ni despues. Sin backticks. Campos: escenario_a, escenario_b, escenario_c (string) y diagnostico_puntos (array de 3 o 4 strings). ' +
+      'REGLA DE PRECIOS: los escenarios y el diagnostico se basan UNICAMENTE en precio_valoracion y precio_escenario_b. No inventes precios objetivo ni uses el precio m2 de la zona como precio al que bajar; si precio_valoracion es null, no propongas cifras de precio. ' +
+      'diagnostico_puntos: 3 o 4 frases CORTAS (maximo 20 palabras cada una), una idea por frase, con cifras reales, sin parrafos: 1) donde esta el problema (precio actual frente a valoracion), 2) lo que dice el embudo (interes frente a visitas), 3) que hay que hacer. ' +
       'escenario_a: mantener el precio actual y que implica. ' +
-      'escenario_b: bajar el precio hasta el precio de valoracion, con cifras en euros (precio actual, precio de valoracion y bajada necesaria); si el precio actual ya es igual o inferior al de valoracion, indica que no hace falta bajar mas. ' +
+      'escenario_b: bajar el precio directamente a precio_escenario_b, que es un precio muy proximo a la valoracion con 10.000 euros de margen para negociar. Indica en euros el precio actual, el nuevo precio (precio_escenario_b) y la bajada necesaria; explica que ese margen de 10.000 euros permite cerrar en torno al precio de valoracion. Si el precio actual ya es igual o inferior a precio_escenario_b, indica que no hace falta bajar mas. ' +
       'escenario_c: bajada ESCALONADA, acercandose poco a poco al precio de valoracion para maximizar el precio de venta. Propon 2 o 3 tramos con cifras en euros, repartiendo la diferencia entre precio actual y precio de valoracion en partes similares (el ultimo tramo termina exactamente en el precio de valoracion), con un plazo orientativo de 2 a 3 semanas entre tramos y revisando en cada uno la respuesta del mercado (visitas, contactos, ofertas); si llega una oferta razonable se detiene la bajada. Aclara que es mas lento que el escenario B pero deja mas margen de negociacion. No propongas acciones de marketing ni precios por debajo del de valoracion; si el precio actual ya es igual o inferior al de valoracion, o no hay valoracion, indica que este escenario no aplica.');
     Object.assign(d, esc);
     d.asesor = asesor; d.tel = tel; d.email = email;
@@ -23397,35 +23400,51 @@ function doDownload() {
 
 async function buildDocx(d) {
   var D = window.docx;
-  var OR='CF731B',BK='000000',WH='FFFFFF',G1='333333',G2='666666',G3='888888',GBG='F5F5F5',OBG='FBF0E6',FT='Montserrat',CW=9026,HCW=4513;
+  // Estilo igual que el resto de materiales RK: Arial + titulos Georgia, fondo beige, detalles naranja, logo y foto
+  var OR='CF731B',BK='000000',WH='FFFFFF',G1='333333',G2='666666',G3='888888',GBG='FAF7F3',OBG='F4EFE8',FT='Arial',SF='Georgia',CW=9026,HCW=4513;
   var BS=D.BorderStyle,WT=D.WidthType,AT=D.AlignmentType,SH=D.ShadingType;
+  var NOB={top:{style:BS.NONE},bottom:{style:BS.NONE},left:{style:BS.NONE},right:{style:BS.NONE},insideHorizontal:{style:BS.NONE},insideVertical:{style:BS.NONE}};
 
-  function rule(){return new D.Paragraph({spacing:{before:0,after:120},border:{bottom:{style:BS.SINGLE,size:8,color:OR,space:1}},children:[]});}
+  // Imagenes (logo y fotos corporativas); si alguna falla el informe sale igual, sin imagen
+  async function loadImg(u){try{var r=await fetch(u);if(!r.ok)return null;return new Uint8Array(await r.arrayBuffer());}catch(e){return null;}}
+  var IMG={logo:await loadImg('/img/logo.png'),portada:await loadImg('/img/portada.jpg'),carpeta:await loadImg('/img/carpeta.jpg')};
+  function pic(k,type,w,h){return IMG[k]?new D.ImageRun({type:type,data:IMG[k],transformation:{width:w,height:h}}):new D.TextRun({text:''});}
+
+  function rule(){return new D.Paragraph({spacing:{before:0,after:120},keepNext:true,border:{bottom:{style:BS.SINGLE,size:6,color:'E3D9CC',space:1}},children:[]});}
   function sp(n){return new D.Paragraph({spacing:{before:0,after:n||120},children:[]});}
-  function h1(t){return new D.Paragraph({spacing:{before:320,after:80},children:[new D.TextRun({text:t,font:FT,size:36,bold:true,color:BK})]});}
-  function h2(t){return new D.Paragraph({spacing:{before:220,after:70},children:[new D.TextRun({text:t,font:FT,size:26,bold:true,color:OR})]});}
-  function p(t){return new D.Paragraph({spacing:{before:80,after:80},children:[new D.TextRun({text:t,font:FT,size:22,color:G1})]});}
-  function bul(t){return new D.Paragraph({numbering:{reference:'b',level:0},spacing:{before:60,after:60},children:[new D.TextRun({text:t,font:FT,size:22,color:G1})]});}
+  function h1(n,t){return new D.Paragraph({spacing:{before:360,after:80},keepNext:true,children:[new D.TextRun({text:n+'  ',font:SF,size:40,color:OR}),new D.TextRun({text:t,font:SF,size:40,color:BK})]});}
+  function h2(t){return new D.Paragraph({spacing:{before:220,after:70},keepNext:true,children:[new D.TextRun({text:t,font:FT,size:26,bold:true,color:BK})]});}
+  function p(t){return new D.Paragraph({spacing:{before:80,after:80,line:300},children:[new D.TextRun({text:t,font:FT,size:22,color:G1})]});}
+  function bul(t){return new D.Paragraph({numbering:{reference:'b',level:0},spacing:{before:60,after:60,line:300},children:[new D.TextRun({text:t,font:FT,size:22,color:G1})]});}
 
   function hbox(l,v){
     return new D.Table({width:{size:CW,type:WT.DXA},columnWidths:[CW],
-      borders:{top:{style:BS.NONE},bottom:{style:BS.NONE},left:{style:BS.SINGLE,size:20,color:OR},right:{style:BS.NONE},insideH:{style:BS.NONE},insideV:{style:BS.NONE}},
-      rows:[new D.TableRow({children:[new D.TableCell({width:{size:CW,type:WT.DXA},shading:{fill:OBG,type:SH.CLEAR},margins:{top:100,bottom:100,left:200,right:200},
-        children:[new D.Paragraph({spacing:{before:0,after:0},children:[new D.TextRun({text:l+' ',font:FT,size:22,bold:true,color:OR}),new D.TextRun({text:v,font:FT,size:22,color:G1})]})]})]})]}
+      borders:{top:{style:BS.NONE},bottom:{style:BS.NONE},left:{style:BS.SINGLE,size:24,color:OR},right:{style:BS.NONE},insideH:{style:BS.NONE},insideV:{style:BS.NONE}},
+      rows:[new D.TableRow({children:[new D.TableCell({width:{size:CW,type:WT.DXA},shading:{fill:OBG,type:SH.CLEAR},margins:{top:140,bottom:140,left:240,right:240},
+        children:[new D.Paragraph({spacing:{before:0,after:0,line:300},children:[new D.TextRun({text:l+' ',font:FT,size:22,bold:true,color:OR}),new D.TextRun({text:v,font:FT,size:22,color:G1})]})]})]})]}
     );
   }
 
+  // Cuadro con titulo y puntos cortos (para que se lea de un vistazo)
+  function dbox(l,items){
+    var ch=[new D.Paragraph({spacing:{before:0,after:100},children:[new D.TextRun({text:l.toUpperCase(),font:FT,size:20,bold:true,color:OR})]})];
+    items.forEach(function(t){ch.push(new D.Paragraph({numbering:{reference:'b',level:0},spacing:{before:50,after:50,line:300},children:[new D.TextRun({text:t,font:FT,size:22,color:G1})]}));});
+    return new D.Table({width:{size:CW,type:WT.DXA},columnWidths:[CW],
+      borders:{top:{style:BS.NONE},bottom:{style:BS.NONE},left:{style:BS.SINGLE,size:24,color:OR},right:{style:BS.NONE},insideH:{style:BS.NONE},insideV:{style:BS.NONE}},
+      rows:[new D.TableRow({cantSplit:true,children:[new D.TableCell({width:{size:CW,type:WT.DXA},shading:{fill:OBG,type:SH.CLEAR},margins:{top:160,bottom:160,left:240,right:240},children:ch})]})]});
+  }
+
   function dtable(hds,rows){
-    var cw=Math.floor(CW/hds.length),brd={style:BS.SINGLE,size:1,color:'DDDDDD'},bs={top:brd,bottom:brd,left:brd,right:brd};
-    return new D.Table({width:{size:CW,type:WT.DXA},columnWidths:hds.map(function(){return cw;}),
-      rows:[new D.TableRow({tableHeader:true,children:hds.map(function(h){return new D.TableCell({width:{size:cw,type:WT.DXA},shading:{fill:BK,type:SH.CLEAR},margins:{top:80,bottom:80,left:120,right:120},borders:bs,children:[new D.Paragraph({alignment:AT.CENTER,children:[new D.TextRun({text:h.toUpperCase(),font:FT,size:20,bold:true,color:WH})]})]}); })})
-      ].concat(rows.map(function(row,ri){return new D.TableRow({children:row.map(function(c){return new D.TableCell({width:{size:cw,type:WT.DXA},shading:{fill:ri%2===0?GBG:WH,type:SH.CLEAR},margins:{top:80,bottom:80,left:120,right:120},borders:bs,children:[new D.Paragraph({alignment:AT.CENTER,children:[new D.TextRun({text:c,font:FT,size:20,color:G1})]})]}); })}); }))
+    var cw=Math.floor(CW/hds.length),brd={style:BS.SINGLE,size:4,color:'E3D9CC'},bs={top:brd,bottom:brd,left:{style:BS.NONE},right:{style:BS.NONE}};
+    return new D.Table({width:{size:CW,type:WT.DXA},borders:NOB,columnWidths:hds.map(function(){return cw;}),
+      rows:[new D.TableRow({tableHeader:true,children:hds.map(function(h,hi){return new D.TableCell({width:{size:cw,type:WT.DXA},shading:{fill:OBG,type:SH.CLEAR},margins:{top:100,bottom:100,left:140,right:140},borders:bs,children:[new D.Paragraph({alignment:hi===0?AT.LEFT:AT.CENTER,children:[new D.TextRun({text:h.toUpperCase(),font:FT,size:18,bold:true,color:OR})]})]}); })})
+      ].concat(rows.map(function(row,ri){return new D.TableRow({cantSplit:true,children:row.map(function(c,ci){return new D.TableCell({width:{size:cw,type:WT.DXA},shading:{fill:WH,type:SH.CLEAR},margins:{top:90,bottom:90,left:140,right:140},borders:bs,children:[new D.Paragraph({alignment:ci===0?AT.LEFT:AT.CENTER,children:[new D.TextRun({text:c,font:FT,size:20,bold:ci===1,color:ci===1?BK:G1})]})]}); })}); }))
     });
   }
 
-  function mh(){return new D.Header({children:[new D.Paragraph({spacing:{before:0,after:0},children:[new D.TextRun({text:'RK PALANCA FONTESTAD - by Realmark Inmobiliaria',font:FT,size:20,bold:true,color:BK})]}),new D.Paragraph({spacing:{before:60,after:80},border:{bottom:{style:BS.SINGLE,size:12,color:OR,space:1}},children:[]})]});}
-  function mf(){return new D.Footer({children:[new D.Paragraph({spacing:{before:80,after:0},border:{top:{style:BS.SINGLE,size:6,color:OR,space:1}},tabStops:[{type:D.TabStopType.CENTER,position:D.TabStopPosition.MAX/2},{type:D.TabStopType.RIGHT,position:D.TabStopPosition.MAX}],children:[new D.TextRun({text:'RK Palanca Fontestad - by Realmark Inmobiliaria',font:FT,size:16,color:G3}),new D.TextRun({text:'\tL Horta Nord - Valencia - Desde 1976',font:FT,size:16,color:G3}),new D.TextRun({text:'\tPagina ',font:FT,size:16,color:G3}),new D.TextRun({children:[D.PageNumber.CURRENT],font:FT,size:16,color:G3})]})]}); }
-  function cta(){return new D.Table({width:{size:CW,type:WT.DXA},columnWidths:[CW],rows:[new D.TableRow({children:[new D.TableCell({width:{size:CW,type:WT.DXA},shading:{fill:BK,type:SH.CLEAR},margins:{top:240,bottom:240,left:300,right:300},children:[new D.Paragraph({alignment:AT.CENTER,spacing:{before:0,after:120},children:[new D.TextRun({text:'Hablamos de la siguiente decision?',font:FT,size:28,bold:true,color:WH})]}),new D.Paragraph({alignment:AT.CENTER,spacing:{before:0,after:80},children:[new D.TextRun({text:(d.email||'')+'  -  '+(d.tel||''),font:FT,size:22,color:OR})]}),new D.Paragraph({alignment:AT.CENTER,spacing:{before:0,after:0},children:[new D.TextRun({text:'www.inmobiliariapalanca.com - L Horta Nord, Valencia',font:FT,size:18,color:'AAAAAA'})]})]})]})]});}
+  function mh(){return new D.Header({children:[new D.Paragraph({spacing:{before:0,after:80},border:{bottom:{style:BS.SINGLE,size:6,color:'E3D9CC',space:4}},tabStops:[{type:D.TabStopType.RIGHT,position:CW}],children:[new D.TextRun({text:'INFORME DE RESPUESTA DE MERCADO / INMUEBLE '+d.referencia,font:FT,size:16,bold:true,color:OR}),new D.TextRun({text:'\t',font:FT,size:16}),pic('logo','png',130,18)]})]});}
+  function mf(){return new D.Footer({children:[new D.Paragraph({spacing:{before:80,after:0},border:{top:{style:BS.SINGLE,size:6,color:'E3D9CC',space:4}},tabStops:[{type:D.TabStopType.RIGHT,position:CW}],children:[new D.TextRun({text:'RK PALANCA FONTESTAD / L Horta Nord - Valencia - Desde 1976',font:FT,size:16,color:G3}),new D.TextRun({text:'\t',font:FT,size:16}),new D.TextRun({children:[D.PageNumber.CURRENT],font:FT,size:16,bold:true,color:BK})]})]}); }
+  function cta(){return new D.Table({width:{size:CW,type:WT.DXA},borders:NOB,columnWidths:[CW],rows:[new D.TableRow({cantSplit:true,children:[new D.TableCell({width:{size:CW,type:WT.DXA},shading:{fill:BK,type:SH.CLEAR},borders:{top:{style:BS.NONE},bottom:{style:BS.NONE},left:{style:BS.NONE},right:{style:BS.NONE}},margins:{top:240,bottom:240,left:300,right:300},children:[new D.Paragraph({alignment:AT.CENTER,spacing:{before:0,after:120},children:[new D.TextRun({text:'Hablamos de la siguiente decision?',font:FT,size:28,bold:true,color:WH})]}),new D.Paragraph({alignment:AT.CENTER,spacing:{before:0,after:80},children:[new D.TextRun({text:(d.email||'')+'  -  '+(d.tel||''),font:FT,size:22,color:OR})]}),new D.Paragraph({alignment:AT.CENTER,spacing:{before:0,after:0},children:[new D.TextRun({text:'www.inmobiliariapalanca.com - L Horta Nord, Valencia',font:FT,size:18,color:'AAAAAA'})]})]})]})]});}
 
   function mkC(fill,lbl,val){return new D.TableCell({width:{size:HCW,type:WT.DXA},shading:{fill:fill,type:SH.CLEAR},margins:{top:120,bottom:120,left:200,right:200},children:[new D.Paragraph({children:[new D.TextRun({text:lbl,font:FT,size:16,bold:true,color:G2})]}),new D.Paragraph({children:[new D.TextRun({text:val,font:FT,size:22,bold:true,color:BK})]})]}); }
 
@@ -23463,20 +23482,26 @@ async function buildDocx(d) {
   var gap = (pa != null && pv) ? Math.round((pa - pv) / pv * 100) : null;
   var gapTxt = gap == null ? 'N/D' : gap > 0 ? '+' + gap + '% sobre la valoracion' : gap < 0 ? gap + '% bajo la valoracion' : 'En linea con la valoracion';
   var fv = d.fecha_valoracion ? 'Fecha valoracion: ' + d.fecha_valoracion : 'Valoracion inicial';
+  var pb = pv ? pv + 10000 : null; // escenario B: muy cerca de la valoracion, con 10.000 EUR de margen
+  var diag = Array.isArray(d.diagnostico_puntos) && d.diagnostico_puntos.length ? d.diagnostico_puntos : [d.diagnostico];
   var recoTxt = !pv ? 'Ajustar el precio (Escenario B) ahora, con la maxima visibilidad acumulada.'
-    : gap > 0 ? 'Llevar el precio a la valoracion inicial, ' + eur(pv) + ' (Escenario B), ahora y con la maxima visibilidad acumulada.'
-    : 'Mantener el precio de valoracion, ' + eur(pv) + ', y seguir comercializando con seguimiento semanal.';
+    : (pa == null || pa > pb) ? 'Llevar el precio a ' + eur(pb) + ' (Escenario B): muy cerca de la valoracion, ' + eur(pv) + ', con 10.000 euros de margen para negociar, ahora y con la maxima visibilidad acumulada.'
+    : 'Mantener el precio actual, ' + eur(pa) + ', que ya esta en linea con la valoracion, ' + eur(pv) + ', y seguir comercializando con seguimiento semanal.';
 
   var hn = d.cliente.split(' ')[0];
 
   var cover = [
-    sp(800),
-    new D.Paragraph({alignment:AT.CENTER,spacing:{before:0,after:200},children:[new D.TextRun({text:'INFORME DE RESPUESTA DE MERCADO',font:FT,size:20,bold:true,color:OR})]}),
-    new D.Paragraph({alignment:AT.CENTER,spacing:{before:0,after:120},children:[new D.TextRun({text:'Inmueble '+d.referencia,font:FT,size:52,bold:true,color:BK})]}),
-    new D.Paragraph({alignment:AT.CENTER,spacing:{before:0,after:200},children:[new D.TextRun({text:d.direccion+' - Analisis y Hoja de Ruta de Venta',font:FT,size:24,color:G2})]}),
-    new D.Paragraph({alignment:AT.CENTER,spacing:{before:0,after:400},border:{bottom:{style:BS.SINGLE,size:16,color:OR,space:1}},children:[]}),
-    sp(300),
-    new D.Table({width:{size:CW,type:WT.DXA},columnWidths:[HCW,HCW],borders:{top:{style:BS.NONE},bottom:{style:BS.NONE},left:{style:BS.NONE},right:{style:BS.NONE},insideH:{style:BS.NONE},insideV:{style:BS.NONE}},rows:[new D.TableRow({children:[mkC(GBG,'PREPARADO POR','RK Palanca Fontestad'),mkC(GBG,'FECHA',d.fecha_informe)]}),new D.TableRow({children:[mkC(WH,'DESTINATARIA',d.cliente),mkC(WH,'REFERENCIA','Inmueble '+d.referencia+' - '+d.dias_mercado+' dias')]})]}),
+    new D.Paragraph({alignment:AT.RIGHT,spacing:{before:0,after:300},children:[pic('logo','png',200,28)]}),
+    new D.Paragraph({spacing:{before:0,after:100},children:[new D.TextRun({text:'01 / INFORME DE RESPUESTA DE MERCADO',font:FT,size:16,bold:true,color:OR})]}),
+    new D.Table({width:{size:CW,type:WT.DXA},columnWidths:[4800,4226],borders:NOB,rows:[new D.TableRow({children:[
+      new D.TableCell({width:{size:4800,type:WT.DXA},shading:{fill:OBG,type:SH.CLEAR},verticalAlign:D.VerticalAlign.CENTER,margins:{top:300,bottom:300,left:300,right:200},children:[
+        new D.Paragraph({spacing:{before:0,after:120},children:[new D.TextRun({text:'Informe de respuesta de mercado',font:SF,size:52,color:BK})]}),
+        new D.Paragraph({spacing:{before:0,after:0},children:[new D.TextRun({text:'Inmueble '+d.referencia+' - '+d.direccion,font:FT,size:22,color:G2})]}),
+        new D.Paragraph({spacing:{before:40,after:0},children:[new D.TextRun({text:'Analisis y hoja de ruta de venta',font:FT,size:22,color:G2})]})]}),
+      new D.TableCell({width:{size:4226,type:WT.DXA},shading:{fill:OBG,type:SH.CLEAR},verticalAlign:D.VerticalAlign.CENTER,margins:{top:200,bottom:200,left:100,right:200},children:[new D.Paragraph({alignment:AT.RIGHT,spacing:{before:0,after:0},children:[pic('portada','jpg',250,109)]})]})
+    ]})]}),
+    sp(500),
+    new D.Table({width:{size:CW,type:WT.DXA},columnWidths:[HCW,HCW],borders:NOB,rows:[new D.TableRow({children:[mkC(OBG,'PREPARADO POR','RK Palanca Fontestad'),mkC(OBG,'FECHA',d.fecha_informe)]}),new D.TableRow({children:[mkC(WH,'DESTINATARIA',d.cliente),mkC(WH,'REFERENCIA','Inmueble '+d.referencia+' - '+d.dias_mercado+' dias')]})]}),
     sp(600),
     new D.Paragraph({alignment:AT.CENTER,children:[new D.TextRun({text:'No vendemos casas. Ayudamos a las personas a tomar buenas decisiones inmobiliarias.',font:FT,size:20,italics:true,color:G2})]}),
     new D.Paragraph({children:[new D.PageBreak()]})
@@ -23485,14 +23510,14 @@ async function buildDocx(d) {
   var neg = (d.feedback_negativo||[]).map(function(f){return bul(f);});
 
   var content = [
-    h1('1. Introduccion de Continuidad y Valor'),rule(),
+    h1('01','Introduccion de Continuidad y Valor'),rule(),
     p(hn+', tal como acordamos cuando iniciamos este camino juntos, hoy celebramos nuestra Cita de Evaluacion.'),
     p('Este documento es el Informe de Respuesta de Mercado: la prueba objetiva de que hemos posicionado tu casa en '+d.direccion+' frente al 100% de los compradores potenciales.'),
     sp(100),hbox('Nuestro compromiso:','Garantizar la venta al mejor precio posible, con total seguridad juridica, administrativa y economica.'),sp(200),
-    h1('2. El Impacto de Nuestra Comercializacion'),rule(),
+    h1('02','El Impacto de Nuestra Comercializacion'),rule(),
     p('Los resultados que veras son el fruto directo de nuestra inversion y trabajo de difusion masiva.'),
     p('Hemos logrado una visibilidad excepcional durante estos '+d.dias_mercado+' dias de comercializacion.'),sp(200),
-    h1('3. Resumen Ejecutivo'),rule(),
+    h1('03','Resumen Ejecutivo'),rule(),
     p('Tras analizar el comportamiento del mercado, estos son los hitos clave del periodo:'),sp(120),
     dtable(['Indicador','Resultado','Lectura'],[
       ['Impactos Totales',d.impactos_total,'Excepcional'],
@@ -23504,8 +23529,8 @@ async function buildDocx(d) {
       ['Precio m2 Inmueble',d.precio_m2_inmueble,'Referencia del inmueble'],
       ['Precio m2 Cierre Zona',d.precio_m2_zona,'Referencia real']
     ]),
-    sp(180),hbox('Diagnostico clave:',d.diagnostico),sp(200),
-    h1('4. Analisis del Embudo'),rule(),
+    sp(180),dbox('Diagnostico clave',diag),sp(200),
+    h1('04','Analisis del Embudo'),rule(),
     h2('4.1 Alcance Digital - Idealista'),
     p('La visibilidad es masiva. El anuncio es atractivo y la segmentacion es correcta:'),
     bul(d.visitas_listado+' visitas totales al anuncio'),
@@ -23520,18 +23545,20 @@ async function buildDocx(d) {
     p('Obstaculo recurrente identificado en las visitas fisicas:')
   ].concat(neg).concat([
     sp(100),hbox('Conclusion:','El mercado quiere tu casa. La brecha precio/estado actua como freno. Solucionable con decision estrategica.'),sp(200),
-    h1('5. Escenarios de Decision'),rule(),
+    h1('05','Escenarios de Decision'),rule(),
     h2('Escenario A - Mantener'),p(d.escenario_a),sp(80),
-    h2('Escenario B - Ajuste de Precio - RECOMENDADO'),p(d.escenario_b),bul('Activa notificacion a los '+d.favoritos+' usuarios con favorito'),sp(80),
+    h2('Escenario B - Ajuste de precio - RECOMENDADO'),p(d.escenario_b),bul('Activa notificacion a los '+d.favoritos+' usuarios con favorito'),sp(80),
     h2('Escenario C - Bajada escalonada hacia la valoracion'),p(d.escenario_c),sp(200),
-    h1('6. Mi Recomendacion Tecnica'),rule(),
+    h1('06','Mi Recomendacion Tecnica'),rule(),
     p(hn+', los datos son claros: los '+d.favoritos+' usuarios que tienen tu casa en favoritos estan esperando una senal.'),sp(80),
     hbox('Recomendacion:',recoTxt),
-    sp(300),cta()
+    sp(160),
+    new D.Paragraph({alignment:AT.CENTER,keepNext:true,spacing:{before:0,after:160},children:[pic('carpeta','jpg',210,140)]}),
+    cta()
   ]);
 
   var doc = new D.Document({
-    numbering:{config:[{reference:'b',levels:[{level:0,format:D.LevelFormat.BULLET,text:'-',alignment:AT.LEFT,style:{paragraph:{indent:{left:500,hanging:300}},run:{color:OR,size:22}}}]}]},
+    numbering:{config:[{reference:'b',levels:[{level:0,format:D.LevelFormat.BULLET,text:'▪',alignment:AT.LEFT,style:{paragraph:{indent:{left:500,hanging:300}},run:{color:OR,size:24,font:'Arial'}}}]}]},
     sections:[
       {properties:{page:{size:{width:11906,height:16838},margin:{top:1440,right:1440,bottom:1440,left:1440}}},children:cover},
       {properties:{page:{size:{width:11906,height:16838},margin:{top:1440,right:1440,bottom:1440,left:1440}}},headers:{default:mh()},footers:{default:mf()},children:content}
